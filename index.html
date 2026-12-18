@@ -1,0 +1,1308 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A6C74">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Подсчёт товара</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  /* Layout: one column list, sticky header (title, sync, search), fixed bottom action bar;
+     forms and scanning open as sheets that rise from the bottom on a phone and centre on a desktop. */
+  --bg: #F1F5F6;
+  --surface: #FFFFFF;
+  --surface-2: #E6EDEF;
+  --ink: #12232A;
+  --muted: #566B73;
+  --line: #D2DCE0;
+  --accent: #0A6C74;
+  --on-accent: #FFFFFF;
+  --accent-soft: #D5EDEF;
+  --warn: #7A4A00;
+  --warn-soft: #FAEACB;
+  --danger: #B3261E;
+  --danger-soft: #F9DEDB;
+  --ok: #1B7F4B;
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E181D; --surface: #15242B; --surface-2: #1D3039; --ink: #E6EFF2; --muted: #93A8B0;
+    --line: #27404A; --accent: #4FC2C8; --on-accent: #06262A; --accent-soft: #16383D;
+    --warn: #F0B64C; --warn-soft: #3A2D12; --danger: #FF8A80; --danger-soft: #3F1C1A; --ok: #6FD39B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E181D; --surface: #15242B; --surface-2: #1D3039; --ink: #E6EFF2; --muted: #93A8B0;
+  --line: #27404A; --accent: #4FC2C8; --on-accent: #06262A; --accent-soft: #16383D;
+  --warn: #F0B64C; --warn-soft: #3A2D12; --danger: #FF8A80; --danger-soft: #3F1C1A; --ok: #6FD39B;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.45 var(--font-ui); -webkit-text-size-adjust: 100%;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+  background: var(--bg); z-index: 30;
+}
+button, input, select, label { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.wrap {
+  max-width: 760px; margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* header */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top .wrap { padding-block: 10px; display: grid; gap: 8px; }
+.top-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font: 700 21px/1.2 var(--font-ui); letter-spacing: -0.01em; }
+.stats { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 18px; }
+.sync { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.sync.ok::before { background: var(--ok); }
+.sync.offline::before { background: var(--danger); }
+.search {
+  width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px;
+  font: 16px var(--font-ui); background: var(--surface); color: var(--ink);
+}
+
+.daybar {
+  width: 100%; min-height: 52px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+  cursor: pointer; text-align: left; font-family: var(--font-ui);
+}
+.daybar .day-main { display: block; font-weight: 700; font-size: 16px; }
+.daybar .day-sub { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.daybar.past { background: var(--warn-soft); border-color: var(--warn); }
+.daybar.past .day-sub { color: var(--warn); }
+.daybar .chev { color: var(--muted); font-size: 14px; }
+.days { display: grid; gap: 6px; margin-bottom: 14px; }
+.day-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 52px; padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; font: 15px var(--font-ui);
+}
+.day-item[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.day-item .d1 { display: block; font-weight: 600; }
+.day-item .d2 { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.day-item .d2:empty { display: none; }
+.day-item .cnt { font: 600 13px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.chip { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 14px var(--font-ui); cursor: pointer; }
+.prev { font-variant-numeric: tabular-nums; }
+
+/* list */
+main .wrap { padding-block: 14px calc(104px + env(safe-area-inset-bottom, 0px)); }
+.note {
+  background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 10px 12px;
+  display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px;
+}
+.note p { margin: 0; flex: 1 1 200px; }
+.list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); user-select: none; -webkit-user-select: none; }
+.list:empty { display: none; }
+.row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px;
+  padding: 6px 8px 6px 0; border-top: 1px solid var(--line); background: var(--surface);
+}
+.row:first-child { border-top: 0; border-radius: var(--radius) var(--radius) 0 0; }
+.row:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.row:only-child { border-radius: var(--radius); }
+.row.dragging { position: relative; z-index: 5; background: var(--accent-soft); box-shadow: 0 8px 24px rgba(0, 0, 0, .28); border-radius: var(--radius); }
+.handle {
+  width: 44px; height: 48px; border: 0; background: none; color: var(--muted); cursor: grab;
+  display: grid; place-items: center; touch-action: none; padding: 0;
+}
+.list.filtered .handle { visibility: hidden; pointer-events: none; }
+.info { min-width: 0; }
+.name {
+  background: none; border: 0; padding: 6px 0; margin: 0; font: 600 16px/1.3 var(--font-ui); color: var(--ink);
+  text-align: left; cursor: pointer; overflow-wrap: anywhere; width: 100%;
+}
+.meta { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.meta:empty { display: none; }
+.code { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: .02em; }
+.qty { display: grid; grid-template-columns: 40px 58px 40px; column-gap: 2px; align-items: center; justify-items: center; }
+.step {
+  width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink); font: 600 20px var(--font-ui); cursor: pointer; padding: 0;
+}
+.qtyin {
+  width: 58px; height: 40px; text-align: center; font: 600 18px var(--font-mono); border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface); color: var(--ink); padding: 0; font-variant-numeric: tabular-nums;
+}
+.unit { grid-column: 2; font-size: 11px; color: var(--muted); line-height: 1.2; min-height: 13px; }
+.row.zero .qtyin { color: var(--muted); }
+.row.section { background: var(--surface-2); grid-template-columns: 44px minmax(0, 1fr); }
+.row.section .name { font: 700 12.5px/1.3 var(--font-ui); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+
+.empty { text-align: center; color: var(--muted); padding: 36px 8px; }
+.empty h2 { margin: 0 0 8px; font: 700 18px var(--font-ui); color: var(--ink); }
+.empty p { margin: 0 auto; max-width: 42ch; }
+
+/* bottom bar */
+.bar { position: fixed; inset: auto 0 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.bar .wrap { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; padding-block: 10px; }
+
+.btn {
+  font: 600 15px var(--font-ui); min-height: 48px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.danger { color: var(--danger); border-color: var(--danger); }
+.btn.danger.armed { background: var(--danger); color: var(--surface); }
+.btn.big { min-height: 56px; font-size: 16px; width: 100%; }
+.btn:disabled { opacity: .55; cursor: default; }
+
+/* sheets */
+.backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(8, 16, 20, .55); display: flex; align-items: flex-end; justify-content: center; }
+.sheet {
+  width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; background: var(--surface); color: var(--ink);
+  border-radius: 18px 18px 0 0;
+  padding-top: 14px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 700px) {
+  .backdrop { align-items: center; }
+  .sheet { border-radius: 18px; padding-bottom: 16px; }
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.sheet-head h2 { margin: 0; font: 700 18px var(--font-ui); }
+.close { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 22px; cursor: pointer; padding: 0; }
+.field { display: grid; gap: 6px; margin-bottom: 12px; min-width: 0; }
+.field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.field input, .field select {
+  width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px;
+  font: 16px var(--font-ui); background: var(--surface); color: var(--ink);
+}
+.field input.mono { font-family: var(--font-mono); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+.seg button { min-height: 44px; border: 0; background: var(--surface); color: var(--ink); font: 600 15px var(--font-ui); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.seg button + button { border-left: 1px solid var(--line); }
+.hint { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.err { margin: 0 0 10px; color: var(--danger); font-size: 14px; min-height: 0; }
+.err:empty { display: none; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.actions.one { grid-template-columns: 1fr; }
+.extra { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.extra .btn.danger { grid-column: 1 / -1; }
+.scan-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 12px; }
+.scan-row input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; font: 16px var(--font-mono); background: var(--surface); color: var(--ink); }
+.card { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 4px; background: var(--bg); }
+.card h3 { margin: 0 0 2px; font: 700 17px/1.3 var(--font-ui); overflow-wrap: anywhere; }
+.card .sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.card .sub .code { color: var(--ink); }
+.done { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.done:empty { display: none; }
+.check { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; min-height: 44px; }
+.check input { width: 22px; height: 22px; }
+.msg { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.copy-area { width: 100%; min-height: 120px; margin-top: 10px; font: 13px var(--font-mono); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.sheet h3.sec { margin: 18px 0 8px; font: 700 14px var(--font-ui); color: var(--muted); }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+  max-width: min(92vw, 520px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px;
+  font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .18s;
+}
+.toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+[hidden] { display: none !important; }
+.login-back { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
+.login { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+.login h2 { margin: 0 0 4px; font: 700 21px var(--font-ui); }
+.login p { margin: 0 0 14px; color: var(--muted); }
+.login .err { color: var(--danger); margin: 0 0 10px; }
+.login .err:empty { display: none; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <h1>Подсчёт товара</h1>
+      <div class="sync" id="sync">Подключение…</div>
+    </div>
+    <button class="daybar" id="dayBar" type="button" aria-label="Выбрать день подсчёта">
+      <span><span class="day-main" id="dayMain"></span><span class="day-sub" id="daySub"></span></span>
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
+    <input class="search" id="search" type="search" placeholder="Поиск: название или код" autocomplete="off" aria-label="Поиск по списку">
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="note" id="exBanner" hidden>
+      <p>В списке есть примеры. Удалите их, прежде чем начать работу.</p>
+      <button class="btn" id="exDel" type="button">Удалить примеры</button>
+    </div>
+    <ul class="list" id="list"></ul>
+    <div class="empty" id="empty" hidden></div>
+  </div>
+</main>
+
+<nav class="bar" aria-label="Действия">
+  <div class="wrap">
+    <button class="btn primary" id="btnScan" type="button">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor"><rect x="2" y="3" width="2" height="14"/><rect x="5.5" y="3" width="1" height="14"/><rect x="8" y="3" width="2.5" height="14"/><rect x="12" y="3" width="1" height="14"/><rect x="14.5" y="3" width="1.5" height="14"/><rect x="17.5" y="3" width="1" height="14"/></g></svg>
+      Сканировать
+    </button>
+    <button class="btn" id="btnAdd" type="button">Добавить</button>
+    <button class="btn" id="btnExport" type="button">Excel</button>
+  </div>
+</nav>
+
+<div class="backdrop" id="backdrop" hidden>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Окно"></section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+/* Слой хранения на Supabase. Даёт странице тот же интерфейс, что был в Claude:
+   claude.use('db') и claude.use('downloads'). Остальной код приложения не менялся. */
+(function () {
+  'use strict';
+  var cfg = window.APP_CONFIG || {};
+  var sb = null;
+  var readyResolve;
+  var readyP = new Promise(function (r) { readyResolve = r; });
+  var configured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase && window.supabase.createClient);
+
+  function err(code, message) { return { code: code, message: message || code }; }
+  function mapErr(e) {
+    var m = (e && e.message) || '';
+    if (/doc_missing/.test(m)) return err('invalid_argument', m);
+    if (e && (e.code === '42501' || e.status === 401 || e.status === 403)) return err('revoked', m);
+    return err('unavailable', m);
+  }
+  function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+  function merge(a, b) {
+    if (!isObj(a) || !isObj(b)) return b;
+    var r = Object.assign({}, a);
+    Object.keys(b).forEach(function (k) { r[k] = k in r ? merge(r[k], b[k]) : b[k]; });
+    return r;
+  }
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
+  /* ---------- вход ---------- */
+  function showLogin() {
+    var box = document.createElement('div');
+    box.className = 'login-back';
+    var form = document.createElement('form');
+    form.className = 'login';
+    var h2 = document.createElement('h2'); h2.textContent = 'Подсчёт товара';
+    var p = document.createElement('p'); p.textContent = 'Войдите, чтобы открыть общий список.';
+    function mk(id, label, type, ac) {
+      var wrap = document.createElement('div'); wrap.className = 'field';
+      var l = document.createElement('label'); l.htmlFor = id; l.textContent = label;
+      var i = document.createElement('input'); i.id = id; i.type = type; i.autocomplete = ac; i.required = true;
+      wrap.append(l, i); return { wrap: wrap, input: i };
+    }
+    var em = mk('loginEmail', 'Электронная почта', 'email', 'username');
+    var pw = mk('loginPass', 'Пароль (не короче 6 символов)', 'password', 'current-password');
+    var msg = document.createElement('p'); msg.className = 'err'; msg.setAttribute('role', 'alert');
+    var row = document.createElement('div'); row.className = 'actions';
+    var up = document.createElement('button'); up.type = 'button'; up.className = 'btn'; up.textContent = 'Создать аккаунт';
+    var inn = document.createElement('button'); inn.type = 'submit'; inn.className = 'btn primary'; inn.textContent = 'Войти';
+    row.append(up, inn);
+    form.append(h2, p, em.wrap, pw.wrap, msg, row);
+    box.append(form);
+    document.body.append(box);
+
+    function busy(b) { up.disabled = b; inn.disabled = b; }
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault(); msg.textContent = ''; busy(true);
+      var r = await sb.auth.signInWithPassword({ email: em.input.value.trim(), password: pw.input.value });
+      busy(false);
+      if (r.error) msg.textContent = /Invalid login/i.test(r.error.message) ? 'Неверная почта или пароль. Если аккаунта ещё нет, нажмите «Создать аккаунт».' : /confirm/i.test(r.error.message) ? 'Подтвердите почту: письмо со ссылкой уже отправлено.' : 'Не удалось войти: ' + r.error.message;
+    });
+    up.addEventListener('click', async function () {
+      msg.textContent = '';
+      if (!form.reportValidity()) return;
+      busy(true);
+      var r = await sb.auth.signUp({ email: em.input.value.trim(), password: pw.input.value });
+      busy(false);
+      if (r.error) { msg.textContent = 'Не удалось создать аккаунт: ' + r.error.message; return; }
+      if (!r.data.session) msg.textContent = 'Аккаунт создан. Откройте письмо от Supabase, подтвердите почту и затем нажмите «Войти».';
+    });
+    return box;
+  }
+
+  async function start() {
+    if (!configured) { readyResolve(null); return; }
+    sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    window.APP_SIGNOUT = function () { sb.auth.signOut().then(function () { location.reload(); }); };
+    var box = null, opened = false;
+    function open() { if (opened) return; opened = true; if (box) box.remove(); readyResolve(dbObj); }
+    sb.auth.onAuthStateChange(function (ev, session) {
+      if (ev === 'SIGNED_OUT' && opened) location.reload();
+      if (session) open();
+    });
+    var s = await sb.auth.getSession();
+    if (s.data && s.data.session) open();
+    else if (!opened) box = showLogin();
+  }
+
+  /* ---------- хранилище ---------- */
+  var cache = {};       // коллекция -> Map(id -> данные)
+  var listeners = {};   // коллекция -> Set(функций)
+  var writes = 0;       // счётчик завершённых записей
+
+  function cacheOf(name) { return cache[name] || (cache[name] = new Map()); }
+  function snapOf(name) {
+    var docs = [];
+    cacheOf(name).forEach(function (data, id) {
+      docs.push({ id: id, exists: true, data: function () { return data; }, metadata: { fromCache: false, hasPendingWrites: false } });
+    });
+    docs.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+    return { docs: docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false, hasPendingWrites: false } };
+  }
+  function emit(name) {
+    var set = listeners[name]; if (!set) return;
+    var snap = snapOf(name);
+    set.forEach(function (l) { try { l.next(snap); } catch (x) { console.error(x); } });
+  }
+
+  function docRef(name, id) {
+    return {
+      id: id, path: name + '/' + id,
+      get: async function () {
+        var r = await sb.from('docs').select('data').eq('collection', name).eq('id', id).maybeSingle();
+        if (r.error) throw mapErr(r.error);
+        var d = r.data ? r.data.data : undefined;
+        return { id: id, exists: !!r.data, data: function () { return d; }, metadata: { fromCache: false, hasPendingWrites: false } };
+      },
+      set: async function (data) {
+        var r = await sb.from('docs').upsert({ collection: name, id: id, data: data, updated_at: new Date().toISOString() });
+        if (r.error) throw mapErr(r.error);
+        writes++; cacheOf(name).set(id, data); emit(name);
+      },
+      update: async function (patch) {
+        var r = await sb.rpc('merge_doc', { p_collection: name, p_id: id, p_patch: patch });
+        if (r.error) throw mapErr(r.error);
+        writes++; var c = cacheOf(name); c.set(id, merge(c.get(id) || {}, patch)); emit(name);
+      },
+      delete: async function () {
+        var r = await sb.from('docs').delete().eq('collection', name).eq('id', id);
+        if (r.error) throw mapErr(r.error);
+        writes++; cacheOf(name).delete(id); emit(name);
+      }
+    };
+  }
+
+  function collectionRef(name) {
+    return {
+      path: name,
+      doc: function (id) { return docRef(name, id || uuid()); },
+      add: async function (data) { var ref = docRef(name, uuid()); await ref.set(data); return ref; },
+      onSnapshot: function (next, error) {
+        var alive = true, timer = null, loading = false, again = false;
+        var l = { next: next };
+        (listeners[name] || (listeners[name] = new Set())).add(l);
+        async function load() {
+          if (!alive) return;
+          if (loading) { again = true; return; }
+          loading = true;
+          var seq = writes;
+          var r = await sb.from('docs').select('id,data').eq('collection', name);
+          loading = false;
+          if (!alive) return;
+          if (r.error) { if (error) error(mapErr(r.error)); return; }
+          if (seq !== writes) { setTimeout(load, 50); return; }
+          var m = new Map();
+          r.data.forEach(function (d) { m.set(d.id, d.data); });
+          cache[name] = m; emit(name);
+          if (again) { again = false; load(); }
+        }
+        function soon() { clearTimeout(timer); timer = setTimeout(load, 150); }
+        var ch = sb.channel('docs-' + name + '-' + uuid())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'collection=eq.' + name }, soon)
+          .subscribe();
+        var poll = setInterval(load, 30000);
+        function vis() { if (document.visibilityState === 'visible') load(); }
+        document.addEventListener('visibilitychange', vis);
+        load();
+        return function () {
+          alive = false; clearInterval(poll); clearTimeout(timer);
+          document.removeEventListener('visibilitychange', vis);
+          if (listeners[name]) listeners[name].delete(l);
+          try { sb.removeChannel(ch); } catch (x) {}
+        };
+      }
+    };
+  }
+  var dbObj = {
+    collection: function (n) { return collectionRef(n); },
+    doc: function (p) { var s = p.split('/'); return docRef(s[0], s.slice(1).join('/')); }
+  };
+
+  /* ---------- скачивание файла ---------- */
+  var dlObj = {
+    save: async function (req) {
+      var blob = req.data instanceof Blob ? req.data : new Blob([req.data]);
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = req.filename;
+      document.body.append(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+      return { status: 'saved' };
+    }
+  };
+
+  window.claude = {
+    use: async function (name) {
+      if (name === 'db') return await readyP;
+      if (name === 'downloads') return dlObj;
+      return null;
+    }
+  };
+  start();
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var ZX_SRC = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+  var XLSX_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  var UNITS = ['шт', 'уп', 'кор', 'кг', 'л', 'г'];
+
+  var $ = function (s) { return document.querySelector(s); };
+  var listEl = $('#list'), searchEl = $('#search'), statsEl = $('#stats'), syncEl = $('#sync');
+  var emptyEl = $('#empty'), bannerEl = $('#exBanner'), backdrop = $('#backdrop'), sheetEl = $('#sheet'), toastEl = $('#toast');
+
+  /* ---------- helpers ---------- */
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (v === true) el.setAttribute(k, '');
+      else if (v !== false && v != null) el.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      for (var j = 0; j < kids.length; j++) {
+        var c = kids[j];
+        if (c == null || c === false) continue;
+        el.append(c.nodeType ? c : document.createTextNode(c));
+      }
+    }
+    return el;
+  }
+  function now() { return new Date().toISOString(); }
+  function parseNum(raw) {
+    var s = String(raw == null ? '' : raw).trim().replace(/\s+/g, '').replace(',', '.');
+    if (s === '') return null;
+    var n = Number(s);
+    return isFinite(n) ? n : null;
+  }
+  function round(n) { return Math.round(n * 1000) / 1000; }
+  function fmt(n) { return String(round(n)).replace('.', ','); }
+  function norm(c) { return String(c || '').replace(/^0+/, ''); }
+  var fine = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+
+  var toastT;
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('show'); }, 2800);
+  }
+  function errText(e) {
+    var c = e && e.code;
+    if (c === 'invalid_argument') return 'Не удалось сохранить: нет прав на запись.';
+    if (c === 'quota_exceeded') return 'Хранилище заполнено. Удалите лишние строки.';
+    if (c === 'revoked' || c === 'not_granted' || c === 'unavailable') return 'Нет связи с хранилищем. Попробуйте ещё раз.';
+    return 'Не удалось сохранить.';
+  }
+  var scriptCache = {};
+  function loadScript(src) {
+    if (scriptCache[src]) return scriptCache[src];
+    scriptCache[src] = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = res;
+      s.onerror = function () { delete scriptCache[src]; rej(new Error('script')); };
+      document.head.append(s);
+    });
+    return scriptCache[src];
+  }
+
+  /* ---------- state ---------- */
+  var db = null, dl = null, col = null;
+  var items = [], byId = new Map(), loaded = false, loadTimer = null;
+  var rowEls = new Map(), dirty = new Set(), timers = new Map(), chains = new Map();
+  var dragging = null, needRender = false;
+  var colC = null, sessions = new Map(), prevD = null;
+
+  function pad2(x) { return String(x).padStart(2, '0'); }
+  function dateKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function todayStr() { return dateKey(new Date()); }
+  var curDate = todayStr();
+  function parseDay(s) { var p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+  function fmtDay(s) {
+    var d = parseDay(s), o = { weekday: 'short', day: 'numeric', month: 'long' };
+    if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+    return d.toLocaleDateString('ru-RU', o);
+  }
+  function qtyOf(id, date) {
+    var s = sessions.get(date || curDate), v = s && s.qty ? Number(s.qty[id]) : 0;
+    return isFinite(v) ? v : 0;
+  }
+  function prevDate() {
+    var best = null;
+    sessions.forEach(function (s, d) { if (d < curDate && (best == null || d > best)) best = d; });
+    return best;
+  }
+  function countedIn(s) {
+    var n = 0;
+    if (s && s.qty) Object.keys(s.qty).forEach(function (k) { if (Number(s.qty[k]) > 0) n++; });
+    return n;
+  }
+  function updateDayBar() {
+    var s = sessions.get(curDate), parts = [];
+    parts.push(curDate === todayStr() ? 'сегодня' : 'не сегодня');
+    if (s && s.label) parts.push(s.label);
+    if (!s) parts.push('новый, с нуля');
+    $('#dayMain').textContent = fmtDay(curDate);
+    $('#daySub').textContent = parts.join(' · ');
+    $('#dayBar').classList.toggle('past', curDate !== todayStr());
+  }
+
+  function setSync(s) {
+    syncEl.className = 'sync ' + s;
+    syncEl.textContent = s === 'ok' ? 'Синхронизировано' : s === 'offline' ? 'Нет связи' : 'Подключение…';
+  }
+
+  function enqueue(id, fn) {
+    var prev = chains.get(id) || Promise.resolve();
+    var run = async function () {
+      try { await fn(); }
+      catch (e) {
+        if (e && e.code === 'unavailable') {
+          await new Promise(function (r) { setTimeout(r, 400 + Math.random() * 600); });
+          try { await fn(); return; } catch (e2) { e = e2; }
+        }
+        toast(errText(e));
+      }
+    };
+    var next = prev.then(run);
+    chains.set(id, next);
+    return next;
+  }
+
+  function maxOrder() {
+    var m = 0;
+    items.forEach(function (i) { m = Math.max(m, Number(i.order) || 0); });
+    return m;
+  }
+  function createItem(data) {
+    var ref = col.doc();
+    var doc = Object.assign({ type: 'item', name: '', barcode: '', unit: 'шт', note: '', order: maxOrder() + 1024, updatedAt: now() }, data);
+    enqueue(ref.id, function () { return ref.set(doc); });
+    return ref.id;
+  }
+  /* Количества хранятся по дням: документ counts/<дата> с картой {id товара: количество}. */
+  function writeSession(date, patch) {
+    var ref = colC.doc(date);
+    return enqueue('c:' + date, async function () {
+      var data = Object.assign({ updatedAt: now() }, patch);
+      var exists = sessions.has(date);
+      if (!exists) { var s = await ref.get(); exists = s.exists; }
+      if (exists) {
+        try { await ref.update(data); return; }
+        catch (e) { if (!(e && e.code === 'invalid_argument')) throw e; }
+      }
+      await ref.set(Object.assign({ date: date, label: '', qty: {} }, data));
+    });
+  }
+  function setQty(id, v, date) {
+    var q = {}; q[id] = v;
+    return writeSession(date || curDate, { qty: q });
+  }
+
+  /* ---------- order ---------- */
+  function orderBetween(a, b) {
+    if (a == null && b == null) return 1024;
+    if (a == null) return b - 1024;
+    if (b == null) return a + 1024;
+    return (a + b) / 2;
+  }
+  function placeBetween(id, aId, bId) {
+    var a = aId ? Number(byId.get(aId).order) : null;
+    var b = bId ? Number(byId.get(bId).order) : null;
+    if (a != null && b != null && Math.abs(b - a) < 1e-6) {
+      var seq = items.map(function (i) { return i.id; }).filter(function (x) { return x !== id; });
+      var idx = bId ? seq.indexOf(bId) : seq.length;
+      seq.splice(idx, 0, id);
+      seq.forEach(function (sid, i) {
+        var o = (i + 1) * 1024;
+        if (Number(byId.get(sid).order) !== o) enqueue(sid, function () { return col.doc(sid).update({ order: o }); });
+      });
+      return;
+    }
+    var o = orderBetween(a, b);
+    enqueue(id, function () { return col.doc(id).update({ order: o }); });
+  }
+  function moveBy(id, dir) {
+    var i = items.findIndex(function (x) { return x.id === id; });
+    if (dir < 0) {
+      if (i <= 0) { toast('Эта строка уже первая'); return; }
+      placeBetween(id, i >= 2 ? items[i - 2].id : null, items[i - 1].id);
+    } else {
+      if (i < 0 || i >= items.length - 1) { toast('Эта строка уже последняя'); return; }
+      placeBetween(id, items[i + 1].id, i + 2 < items.length ? items[i + 2].id : null);
+    }
+  }
+
+  /* ---------- rendering ---------- */
+  var GRIP = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><g fill="currentColor"><circle cx="7" cy="5" r="1.6"/><circle cx="13" cy="5" r="1.6"/><circle cx="7" cy="10" r="1.6"/><circle cx="13" cy="10" r="1.6"/><circle cx="7" cy="15" r="1.6"/><circle cx="13" cy="15" r="1.6"/></g></svg>';
+
+  function buildRow(id) {
+    var li = h('li', { class: 'row', 'data-id': id });
+    var handle = h('button', { class: 'handle', type: 'button', 'aria-label': 'Перетащить строку', title: 'Перетащить' });
+    handle.innerHTML = GRIP;
+    var nameBtn = h('button', { class: 'name', type: 'button', onClick: function () { openItemForm(id); } });
+    var meta = h('div', { class: 'meta' });
+    var minus = h('button', { class: 'step', type: 'button', 'aria-label': 'Минус один', onClick: function () { bump(id, -1); } }, '−');
+    var plus = h('button', { class: 'step', type: 'button', 'aria-label': 'Плюс один', onClick: function () { bump(id, 1); } }, '+');
+    var qty = h('input', {
+      class: 'qtyin', id: 'q-' + id, type: 'text', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': 'Количество',
+      onFocus: function (e) { e.target.select(); },
+      onChange: function (e) { commitQty(id, e.target.value); },
+      onKeydown: function (e) { if (e.key === 'Enter') e.target.blur(); }
+    });
+    var unit = h('span', { class: 'unit' });
+    var stepper = h('div', { class: 'qty' }, minus, qty, plus, unit);
+    li.append(handle, h('div', { class: 'info' }, nameBtn, meta), stepper);
+    li._r = { nameBtn: nameBtn, meta: meta, qty: qty, unit: unit, stepper: stepper };
+    return li;
+  }
+  function updateRow(li, it) {
+    var r = li._r, sec = it.type === 'section';
+    li.classList.toggle('section', sec);
+    r.nameBtn.textContent = it.name || (sec ? 'Раздел' : 'Без названия');
+    r.stepper.hidden = sec;
+    r.meta.textContent = '';
+    if (!sec) {
+      if (it.barcode) r.meta.append(h('span', { class: 'code', text: it.barcode }));
+      if (it.note) r.meta.append(h('span', { text: it.note }));
+      var q = qtyOf(it.id);
+      if (prevD) r.meta.append(h('span', { class: 'prev', title: 'Подсчёт за ' + fmtDay(prevD), text: 'было ' + fmt(qtyOf(it.id, prevD)) }));
+      li.classList.toggle('zero', !(q > 0));
+      r.unit.textContent = it.unit || 'шт';
+      if (!dirty.has(it.id) && document.activeElement !== r.qty) r.qty.value = fmt(q);
+    }
+  }
+
+  function renderEmpty(kind) {
+    if (!kind) { emptyEl.hidden = true; emptyEl.replaceChildren(); return; }
+    emptyEl.hidden = false;
+    if (kind === 'loading') emptyEl.replaceChildren(h('p', { text: 'Загружаю список…' }));
+    else if (kind === 'nostore') emptyEl.replaceChildren(h('h2', { text: 'Хранилище недоступно' }), h('p', { text: 'Не удалось подключиться к Supabase. Проверьте файл config.js и обновите страницу.' }));
+    else if (kind === 'nomatch') emptyEl.replaceChildren(h('p', { text: 'Ничего не найдено.' }));
+    else emptyEl.replaceChildren(h('h2', { text: 'Список пуст' }), h('p', { text: 'Нажмите «Сканировать», чтобы добавить товар по штрих-коду, или «Добавить», чтобы вписать его вручную. Порядок строк меняется перетаскиванием за точки слева.' }));
+  }
+
+  function render() {
+    if (dragging) { needRender = true; return; }
+    var q = searchEl.value.trim().toLowerCase();
+    var view = q ? items.filter(function (i) { return (i.name || '').toLowerCase().indexOf(q) >= 0 || (i.barcode || '').indexOf(q) >= 0; }) : items;
+    var real = items.filter(function (i) { return i.type !== 'section'; });
+    prevD = prevDate();
+    updateDayBar();
+    var counted = real.filter(function (i) { return qtyOf(i.id) > 0; }).length;
+    statsEl.textContent = real.length ? 'Позиций: ' + real.length + ' · посчитано: ' + counted : '';
+    bannerEl.hidden = !items.some(function (i) { return i.example; });
+    listEl.classList.toggle('filtered', !!q);
+
+    var keep = new Set(view.map(function (i) { return i.id; }));
+    rowEls.forEach(function (el, id) { if (!keep.has(id)) { el.remove(); rowEls.delete(id); } });
+    view.forEach(function (it, idx) {
+      var el = rowEls.get(it.id);
+      if (!el) { el = buildRow(it.id); rowEls.set(it.id, el); }
+      updateRow(el, it);
+      var ref = listEl.children[idx];
+      if (ref !== el) listEl.insertBefore(el, ref || null);
+    });
+
+    if (!col && !loaded) renderEmpty(db === null && syncEl.classList.contains('offline') ? 'nostore' : 'loading');
+    else if (!items.length) renderEmpty(loaded ? 'empty' : 'loading');
+    else if (!view.length) renderEmpty('nomatch');
+    else renderEmpty(null);
+  }
+
+  /* ---------- quantity ---------- */
+  function scheduleQty(id, val) {
+    var date = curDate, key = date + '|' + id;
+    dirty.add(id);
+    clearTimeout(timers.get(key));
+    timers.set(key, setTimeout(function () {
+      timers.delete(key);
+      setQty(id, val, date).then(function () { if (!timers.has(key)) dirty.delete(id); render(); });
+    }, 500));
+  }
+  function bump(id, d) {
+    var li = rowEls.get(id); if (!li) return;
+    var inp = li._r.qty;
+    var cur = parseNum(inp.value); if (cur == null) cur = 0;
+    var next = Math.max(0, round(cur + d));
+    inp.value = fmt(next);
+    scheduleQty(id, next);
+  }
+  function commitQty(id, raw) {
+    var li = rowEls.get(id); if (!li) return;
+    var v = parseNum(raw);
+    if (v == null) { li._r.qty.value = fmt(qtyOf(id)); return; }
+    v = Math.max(0, round(v));
+    li._r.qty.value = fmt(v);
+    scheduleQty(id, v);
+  }
+
+  /* ---------- drag to reorder ---------- */
+  function place() {
+    var d = dragging; if (!d) return;
+    var li = d.li, vh = window.innerHeight;
+    if (d.y < 110) window.scrollBy(0, -12); else if (d.y > vh - 150) window.scrollBy(0, 12);
+    var desired = d.y - d.grab;
+    li.style.transform = 'none';
+    var base = li.getBoundingClientRect();
+    var c = desired + base.height / 2;
+    var p = li.previousElementSibling;
+    while (p) {
+      var r = p.getBoundingClientRect();
+      if (c < r.top + r.height / 2) { li.parentNode.insertBefore(p, li.nextElementSibling); p = li.previousElementSibling; }
+      else break;
+    }
+    var n = li.nextElementSibling;
+    while (n) {
+      var r2 = n.getBoundingClientRect();
+      if (c > r2.top + r2.height / 2) { li.parentNode.insertBefore(n, li); n = li.nextElementSibling; }
+      else break;
+    }
+    base = li.getBoundingClientRect();
+    li.style.transform = 'translateY(' + (desired - base.top) + 'px)';
+  }
+  function onMove(e) { if (dragging && e.pointerId === dragging.pid) dragging.y = e.clientY; }
+  function endDrag(e) {
+    if (!dragging || e.pointerId !== dragging.pid) return;
+    var d = dragging; dragging = null;
+    clearInterval(d.timer);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
+    d.li.classList.remove('dragging'); d.li.style.transform = '';
+    var pe = d.li.previousElementSibling, ne = d.li.nextElementSibling;
+    var aId = pe ? pe.dataset.id : null, bId = ne ? ne.dataset.id : null;
+    var idx = items.findIndex(function (i) { return i.id === d.id; });
+    var curA = idx > 0 ? items[idx - 1].id : null, curB = idx >= 0 && idx < items.length - 1 ? items[idx + 1].id : null;
+    if (idx >= 0 && !(aId === curA && bId === curB)) placeBetween(d.id, aId, bId);
+    needRender = false; render();
+  }
+  listEl.addEventListener('pointerdown', function (e) {
+    var handle = e.target.closest('.handle'); if (!handle || searchEl.value.trim()) return;
+    var li = handle.closest('li.row'); if (!li) return;
+    e.preventDefault();
+    try { handle.setPointerCapture(e.pointerId); } catch (x) {}
+    var r = li.getBoundingClientRect();
+    dragging = { li: li, id: li.dataset.id, grab: e.clientY - r.top, y: e.clientY, pid: e.pointerId };
+    li.classList.add('dragging');
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    dragging.timer = setInterval(place, 30);
+  });
+
+  /* ---------- sheets ---------- */
+  var lastFocus = null, sheetCleanup = null;
+  function openSheet(nodes, rebuild) {
+    if (!rebuild) lastFocus = document.activeElement;
+    sheetEl.replaceChildren.apply(sheetEl, nodes);
+    backdrop.hidden = false; document.body.style.overflow = 'hidden';
+    if (!rebuild) sheetEl.scrollTop = 0;
+  }
+  function closeSheet() {
+    if (sheetCleanup) { try { sheetCleanup(); } catch (x) {} sheetCleanup = null; }
+    backdrop.hidden = true; sheetEl.replaceChildren(); document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (x) {} }
+  }
+  backdrop.addEventListener('pointerdown', function (e) { if (e.target === backdrop) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !backdrop.hidden) closeSheet(); });
+  function sheetHead(title) {
+    return h('div', { class: 'sheet-head' }, h('h2', { text: title }), h('button', { class: 'close', type: 'button', 'aria-label': 'Закрыть', onClick: closeSheet }, '×'));
+  }
+  function field(label, id, input) { return h('div', { class: 'field' }, h('label', { for: id, text: label }), input); }
+  function unitSelect(id, val) {
+    var s = h('select', { id: id }, UNITS.map(function (u) { return h('option', { value: u, text: u }); }));
+    s.value = UNITS.indexOf(val) >= 0 ? val : 'шт';
+    return s;
+  }
+  function needStore() { if (!col) { toast('Нет подключения к хранилищу. Обновите страницу.'); return true; } return false; }
+
+  /* ---------- add / edit form ---------- */
+  function openItemForm(id, preset) {
+    if (needStore()) return;
+    var it = id ? byId.get(id) : null; if (id && !it) return;
+    var kind = it ? (it.type === 'section' ? 'section' : 'item') : 'item';
+    var vals = { name: it ? it.name || '' : '', barcode: it ? it.barcode || '' : '', qty: it ? fmt(qtyOf(id)) : '', unit: it ? it.unit || 'шт' : 'шт', note: it ? it.note || '' : '' };
+    var armed = false, armT;
+
+    function build(rebuild) {
+      var err = h('p', { class: 'err', role: 'alert' });
+      var nameIn = h('input', { id: 'fName', type: 'text', autocomplete: 'off', placeholder: kind === 'section' ? 'Например: Молочные продукты' : 'Например: Молоко 3,2% 1 л' });
+      nameIn.value = vals.name; nameIn.addEventListener('input', function () { vals.name = nameIn.value; });
+      var codeIn = h('input', { id: 'fCode', class: 'mono', type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Цифры под штрих-кодом' });
+      codeIn.value = vals.barcode; codeIn.addEventListener('input', function () { vals.barcode = codeIn.value; });
+      var qtyIn = h('input', { id: 'fQty', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0' });
+      qtyIn.value = vals.qty; qtyIn.addEventListener('input', function () { vals.qty = qtyIn.value; });
+      var unitSel = unitSelect('fUnit', vals.unit); unitSel.addEventListener('change', function () { vals.unit = unitSel.value; });
+      var noteIn = h('input', { id: 'fNote', type: 'text', autocomplete: 'off', placeholder: 'Например: заказать к пятнице' });
+      noteIn.value = vals.note; noteIn.addEventListener('input', function () { vals.note = noteIn.value; });
+
+      function save() {
+        var name = vals.name.trim();
+        if (!name) { err.textContent = 'Введите название.'; nameIn.focus(); return; }
+        if (kind === 'item') {
+          var code = vals.barcode.trim().replace(/\s+/g, '');
+          if (code) {
+            var dup = items.find(function (i) { return i.type !== 'section' && i.id !== id && i.barcode && norm(i.barcode) === norm(code); });
+            if (dup) { err.textContent = 'Этот код уже есть у товара «' + dup.name + '».'; codeIn.focus(); return; }
+          }
+          var q = 0;
+          if (vals.qty.trim() !== '') {
+            var p = parseNum(vals.qty);
+            if (p == null) { err.textContent = 'Количество должно быть числом.'; qtyIn.focus(); return; }
+            q = Math.max(0, round(p));
+          }
+          var data = { type: 'item', name: name, barcode: code, unit: vals.unit, note: vals.note.trim(), updatedAt: now() };
+          if (it) {
+            data.example = false;
+            enqueue(id, function () { return col.doc(id).update(data); });
+            if (q !== qtyOf(id)) setQty(id, q);
+          } else {
+            var nid = createItem(data);
+            if (q > 0) setQty(nid, q);
+          }
+        } else {
+          if (it) enqueue(id, function () { return col.doc(id).update({ name: name, example: false, updatedAt: now() }); });
+          else createItem({ type: 'section', name: name, barcode: '', qty: 0, unit: '', note: '' });
+        }
+        closeSheet(); toast(it ? 'Сохранено' : 'Добавлено');
+      }
+
+      var seg = h('div', { class: 'seg' },
+        h('button', { type: 'button', 'aria-pressed': String(kind === 'item'), onClick: function () { kind = 'item'; build(true); } }, 'Товар'),
+        h('button', { type: 'button', 'aria-pressed': String(kind === 'section'), onClick: function () { kind = 'section'; build(true); } }, 'Раздел'));
+
+      var form = h('form', { onSubmit: function (e) { e.preventDefault(); save(); } });
+      if (!it) form.append(seg);
+      form.append(field(kind === 'section' ? 'Название раздела' : 'Название', 'fName', nameIn));
+      if (kind === 'item') {
+        form.append(field('Штрих-код (необязательно)', 'fCode', codeIn),
+          h('div', { class: 'two' }, field('Количество', 'fQty', qtyIn), field('Единица', 'fUnit', unitSel)),
+          field('Заметка', 'fNote', noteIn));
+      }
+      form.append(err, h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onClick: closeSheet }, 'Отмена'),
+        h('button', { class: 'btn primary', type: 'submit' }, it ? 'Сохранить' : 'Добавить')));
+
+      var nodes = [sheetHead(it ? (kind === 'section' ? 'Раздел' : 'Товар') : 'Новая строка'), form];
+      if (it) {
+        var del = h('button', { class: 'btn danger', type: 'button' }, 'Удалить');
+        del.addEventListener('click', function () {
+          if (!armed) {
+            armed = true; del.classList.add('armed'); del.textContent = 'Нажмите ещё раз, чтобы удалить';
+            clearTimeout(armT); armT = setTimeout(function () { armed = false; del.classList.remove('armed'); del.textContent = 'Удалить'; }, 4000);
+            return;
+          }
+          enqueue(id, function () { return col.doc(id).delete(); });
+          closeSheet(); toast('Удалено');
+        });
+        nodes.push(h('div', { class: 'extra' },
+          h('button', { class: 'btn', type: 'button', onClick: function () { moveBy(id, -1); } }, '↑ Выше'),
+          h('button', { class: 'btn', type: 'button', onClick: function () { moveBy(id, 1); } }, '↓ Ниже'),
+          del));
+      }
+      openSheet(nodes, rebuild);
+      if (fine || rebuild) nameIn.focus();
+    }
+    build(false);
+  }
+
+  /* ---------- scanning ---------- */
+  async function loadDrawable(file) {
+    try { return await createImageBitmap(file); }
+    catch (e) {
+      var url = URL.createObjectURL(file);
+      return await new Promise(function (res, rej) {
+        var img = new Image(); img.onload = function () { res(img); }; img.onerror = rej; img.src = url;
+      });
+    }
+  }
+  async function decodeImage(file) {
+    var src = await loadDrawable(file);
+    var w = src.width || src.naturalWidth, hgt = src.height || src.naturalHeight;
+    if ('BarcodeDetector' in window) {
+      try {
+        var res = await new window.BarcodeDetector().detect(src);
+        if (res && res.length) return res[0].rawValue;
+      } catch (e) {}
+    }
+    var scale = Math.min(1, 1600 / Math.max(w, hgt));
+    var cv = document.createElement('canvas');
+    cv.width = Math.round(w * scale); cv.height = Math.round(hgt * scale);
+    cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+    await loadScript(ZX_SRC);
+    var hints = new Map(); hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
+    var reader = new window.ZXing.BrowserMultiFormatReader(hints);
+    try {
+      var r = await reader.decodeFromImageUrl(cv.toDataURL('image/jpeg', 0.92));
+      return r.getText();
+    } catch (e) { return null; }
+    finally { try { reader.reset(); } catch (x) {} }
+  }
+
+  function openScan() {
+    if (needStore()) return;
+    var status = h('p', { class: 'hint', role: 'status' }, 'Подсчёт за ' + fmtDay(curDate) + '. Сфотографируйте штрих-код или введите цифры. USB- и Bluetooth-сканер тоже подойдёт: он вводит код в поле ниже.');
+    var result = h('div', {});
+    var done = h('p', { class: 'done', role: 'status' });
+    var photoIn = h('input', { id: 'scanPhoto', type: 'file', accept: 'image/*', capture: 'environment', class: 'visually-hidden' });
+    var photoBtn = h('label', { class: 'btn big', for: 'scanPhoto', style: 'margin-top:8px' }, 'Снять фото штрих-кода');
+    var video = h('video', { playsinline: true, muted: true, 'aria-label': 'Изображение с камеры', style: 'width:100%;max-height:42vh;object-fit:cover;border-radius:12px;background:#000;margin-bottom:8px' });
+    video.hidden = true;
+    var liveBtn = h('button', { class: 'btn primary big', type: 'button' }, 'Включить камеру и сканировать');
+    var codeIn = h('input', { id: 'scanCode', type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Цифры штрих-кода', 'aria-label': 'Штрих-код' });
+    var go = h('button', { class: 'btn', type: 'button' }, 'Найти');
+
+    function setStatus(t) { status.textContent = t; }
+    function finish(msg) {
+      result.replaceChildren(); codeIn.value = ''; done.textContent = msg;
+      setStatus('Готово к следующему. Снимите или введите следующий код.');
+      if (fine) codeIn.focus();
+    }
+    function submit() {
+      var c = codeIn.value.trim().replace(/\s+/g, '');
+      if (!c) { setStatus('Введите цифры штрих-кода.'); return; }
+      onCode(c);
+    }
+    function onCode(code) {
+      codeIn.value = code; done.textContent = '';
+      var found = items.find(function (i) { return i.type !== 'section' && i.barcode && norm(i.barcode) === norm(code); });
+      result.replaceChildren(found ? foundCard(found) : newCard(code));
+      setStatus(found ? 'Код найден в списке.' : 'Такого кода ещё нет в списке.');
+      var q = document.getElementById('scanQty'), n = document.getElementById('scanName');
+      var target = found ? q : n; if (target) target.focus();
+    }
+    function foundCard(it0) {
+      var cur0 = qtyOf(it0.id);
+      var err = h('p', { class: 'err', role: 'alert' });
+      var qIn = h('input', { id: 'scanQty', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0', enterkeyhint: 'done' });
+      function apply(mode) {
+        var v = parseNum(qIn.value);
+        if (v == null || v < 0) { err.textContent = 'Введите количество числом.'; qIn.focus(); return; }
+        var it = byId.get(it0.id) || it0, cur = qtyOf(it.id);
+        var nv = round(mode === 'add' ? cur + v : v);
+        setQty(it.id, nv);
+        finish('Записано: ' + it.name + ' — ' + fmt(nv) + ' ' + (it.unit || 'шт'));
+      }
+      qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); apply('set'); } });
+      return h('div', { class: 'card' },
+        h('h3', { text: it0.name }),
+        h('p', { class: 'sub' }, h('span', { class: 'code', text: it0.barcode }), ' · сейчас: ' + fmt(cur0) + ' ' + (it0.unit || 'шт')),
+        field('Сколько насчитали', 'scanQty', qIn), err,
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn primary', type: 'button', onClick: function () { apply('set'); } }, 'Заменить'),
+          h('button', { class: 'btn', type: 'button', onClick: function () { apply('add'); } }, 'Прибавить')));
+    }
+    function newCard(code) {
+      var err = h('p', { class: 'err', role: 'alert' });
+      var nIn = h('input', { id: 'scanName', type: 'text', autocomplete: 'off', placeholder: 'Например: Молоко 3,2% 1 л', enterkeyhint: 'next' });
+      var qIn = h('input', { id: 'scanQty', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0', enterkeyhint: 'done' });
+      var uSel = unitSelect('scanUnit', 'шт');
+      function add() {
+        var name = nIn.value.trim();
+        if (!name) { err.textContent = 'Введите название товара.'; nIn.focus(); return; }
+        var q = 0;
+        if (qIn.value.trim() !== '') {
+          var p = parseNum(qIn.value);
+          if (p == null || p < 0) { err.textContent = 'Количество должно быть числом.'; qIn.focus(); return; }
+          q = round(p);
+        }
+        var nid = createItem({ type: 'item', name: name, barcode: code, unit: uSel.value });
+        if (q > 0) setQty(nid, q);
+        finish('Добавлено: ' + name + ' — ' + fmt(q) + ' ' + uSel.value);
+      }
+      nIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); qIn.focus(); } });
+      qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+      return h('div', { class: 'card' },
+        h('h3', { text: 'Новый товар' }),
+        h('p', { class: 'sub' }, h('span', { class: 'code', text: code })),
+        field('Название', 'scanName', nIn),
+        h('div', { class: 'two' }, field('Количество', 'scanQty', qIn), field('Единица', 'scanUnit', uSel)), err,
+        h('button', { class: 'btn primary big', type: 'button', onClick: add }, 'Добавить в список'));
+    }
+
+    var stream = null, loopT = 0, zxReader = null;
+    function stopLive() {
+      clearTimeout(loopT); loopT = 0;
+      if (zxReader) { try { zxReader.reset(); } catch (x) {} zxReader = null; }
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      video.srcObject = null; video.hidden = true; liveBtn.textContent = 'Включить камеру и сканировать';
+    }
+    function gotLive(code) {
+      stopLive();
+      try { if (navigator.vibrate) navigator.vibrate(60); } catch (x) {}
+      onCode(code);
+    }
+    sheetCleanup = stopLive;
+    liveBtn.addEventListener('click', async function () {
+      if (stream) { stopLive(); setStatus('Камера выключена.'); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Камера на этом устройстве недоступна. Нажмите «Снять фото штрих-кода» ниже.'); return; }
+      setStatus('Запрашиваю камеру…');
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      } catch (e) {
+        stream = null;
+        setStatus('Камеру открыть не удалось. Разрешите доступ к камере в настройках браузера или нажмите «Снять фото штрих-кода» ниже.');
+        return;
+      }
+      video.srcObject = stream; video.hidden = false;
+      try { await video.play(); } catch (x) {}
+      liveBtn.textContent = 'Выключить камеру';
+      setStatus('Наведите камеру на штрих-код. Он прочитается сам.');
+      if ('BarcodeDetector' in window) {
+        var det = new window.BarcodeDetector();
+        var tick = async function () {
+          if (!stream) return;
+          try {
+            var res = await det.detect(video);
+            if (res && res.length) { gotLive(res[0].rawValue); return; }
+          } catch (x) {}
+          loopT = setTimeout(tick, 160);
+        };
+        tick();
+      } else {
+        try {
+          await loadScript(ZX_SRC);
+          var hints = new Map(); hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
+          zxReader = new window.ZXing.BrowserMultiFormatReader(hints);
+          zxReader.decodeFromStream(stream, video, function (r) { if (r && stream) gotLive(r.getText()); });
+        } catch (x) {
+          stopLive(); setStatus('Не удалось запустить распознавание. Нажмите «Снять фото штрих-кода».');
+        }
+      }
+    });
+    go.addEventListener('click', submit);
+    codeIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    photoIn.addEventListener('change', async function () {
+      var f = photoIn.files && photoIn.files[0]; if (!f) return;
+      setStatus('Ищу штрих-код на фото…');
+      try {
+        var code = await decodeImage(f);
+        if (code) onCode(code);
+        else setStatus('Не удалось прочитать код. Снимите ближе и ровнее, чтобы штрих-код занимал большую часть кадра, или введите цифры вручную.');
+      } catch (e) {
+        setStatus('Не удалось обработать фото. Введите цифры штрих-кода вручную.');
+      }
+      photoIn.value = '';
+    });
+
+    openSheet([sheetHead('Сканирование'), status, photoIn, video, liveBtn, photoBtn,
+      h('p', { class: 'hint', style: 'margin-top:14px' }, 'Или введите код:'),
+      h('div', { class: 'scan-row' }, codeIn, go), result, done]);
+    if (fine) codeIn.focus();
+  }
+
+  /* ---------- export ---------- */
+  function exportRows(skipZero) {
+    var rows = [['№', 'Название', 'Штрих-код', 'Количество', 'Ед.', 'Заметка']];
+    var n = 0, pendingSec = null;
+    items.forEach(function (it) {
+      if (it.type === 'section') { pendingSec = it; return; }
+      if (skipZero && !(qtyOf(it.id) > 0)) return;
+      if (pendingSec) { rows.push(['', pendingSec.name || '', '', '', '', '']); pendingSec = null; }
+      n++;
+      rows.push([n, it.name || '', it.barcode || '', qtyOf(it.id), it.unit || '', it.note || '']);
+    });
+    return { rows: rows, count: n };
+  }
+  function dateStr() {
+    var d = new Date(), p = function (x) { return String(x).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  function openExport() {
+    if (needStore()) return;
+    var skipZero = false;
+    loadScript(XLSX_SRC).catch(function () {});
+    var info = h('p', { class: 'hint' });
+    var msg = h('p', { class: 'msg', role: 'status' });
+    var area = h('div', {});
+    function upd() { info.textContent = 'Подсчёт за ' + fmtDay(curDate) + '. Строк с товарами в таблице: ' + exportRows(skipZero).count + '.'; }
+    var cb = h('input', { id: 'skipZero', type: 'checkbox', onChange: function (e) { skipZero = e.target.checked; upd(); } });
+    var dlBtn = h('button', { class: 'btn primary big', type: 'button' }, 'Скачать .xlsx');
+    var cpBtn = h('button', { class: 'btn big', type: 'button', style: 'margin-top:8px' }, 'Скопировать для вставки в Excel');
+
+    dlBtn.addEventListener('click', async function () {
+      dlBtn.disabled = true; msg.textContent = 'Готовлю файл…';
+      try {
+        await loadScript(XLSX_SRC);
+        var X = window.XLSX, rows = exportRows(skipZero).rows;
+        var ws = X.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 5 }, { wch: 42 }, { wch: 18 }, { wch: 12 }, { wch: 7 }, { wch: 30 }];
+        var wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, curDate);
+        var out = X.write(wb, { bookType: 'xlsx', type: 'array' });
+        var res = await dl.save({ filename: 'Подсчёт ' + curDate + '.xlsx', data: new Blob([out]) });
+        msg.textContent = res && res.status === 'saved' ? 'Файл сохранён.' : 'Готово.';
+      } catch (e) {
+        var c = e && e.code;
+        if (c === 'declined') msg.textContent = 'Сохранение отменено.';
+        else if (c === 'host_unavailable') msg.textContent = 'Не удалось скачать файл. Скопируйте таблицу кнопкой ниже.';
+        else msg.textContent = 'Не удалось создать файл. Попробуйте скопировать таблицу.';
+      } finally { dlBtn.disabled = false; }
+    });
+    if (!dl) { dlBtn.hidden = true; msg.textContent = 'Скачивание файла недоступно в этом окне. Скопируйте таблицу и вставьте в Excel.'; }
+
+    cpBtn.addEventListener('click', async function () {
+      var tsv = exportRows(skipZero).rows.map(function (r) { return r.map(function (c) { return String(c).replace(/[\t\r\n]+/g, ' '); }).join('\t'); }).join('\n');
+      try { await navigator.clipboard.writeText(tsv); msg.textContent = 'Скопировано. В Excel выберите ячейку A1 и вставьте.'; area.replaceChildren(); }
+      catch (e) {
+        var ta = h('textarea', { class: 'copy-area', id: 'copyArea', readonly: true, 'aria-label': 'Таблица для копирования' });
+        ta.value = tsv; area.replaceChildren(ta); ta.focus(); ta.select();
+        msg.textContent = 'Выделите текст ниже, скопируйте его и вставьте в Excel.';
+      }
+    });
+
+    openSheet([sheetHead('Выгрузка в Excel'), info,
+      h('label', { class: 'check', for: 'skipZero' }, cb, 'Не включать позиции с нулевым количеством'),
+      dlBtn, cpBtn, area, msg,
+      h('div', { class: 'actions one', style: 'margin-top:18px' }, h('button', { class: 'btn', type: 'button', onClick: function () { if (window.APP_SIGNOUT) window.APP_SIGNOUT(); } }, 'Выйти из аккаунта'))]);
+    upd();
+  }
+
+  /* ---------- days ---------- */
+  function selectDay(d) {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    dirty.clear(); curDate = d; needRender = false; render();
+  }
+  function openDays() {
+    if (needStore()) return;
+    var dayIn = h('input', { id: 'dayPick', type: 'date' });
+    dayIn.value = curDate;
+    var openBtn = h('button', { class: 'btn primary', type: 'button' }, 'Открыть');
+    openBtn.addEventListener('click', function () {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dayIn.value)) { toast('Выберите дату.'); return; }
+      selectDay(dayIn.value); closeSheet();
+    });
+    var todayBtn = h('button', { class: 'btn', type: 'button', onClick: function () { selectDay(todayStr()); closeSheet(); } }, 'Сегодня');
+
+    var dates = Array.from(sessions.keys()).sort().reverse();
+    var listBox = h('div', { class: 'days' });
+    if (!dates.length) listBox.append(h('p', { class: 'hint', text: 'Сохранённых подсчётов пока нет. Первый появится, когда вы впишете количество.' }));
+    dates.forEach(function (d) {
+      var s = sessions.get(d);
+      listBox.append(h('button', { class: 'day-item', type: 'button', 'aria-current': String(d === curDate), onClick: function () { selectDay(d); closeSheet(); } },
+        h('span', {}, h('span', { class: 'd1', text: fmtDay(d) }), h('span', { class: 'd2', text: s.label || '' })),
+        h('span', { class: 'cnt', text: 'посчитано: ' + countedIn(s) })));
+    });
+
+    var cur = sessions.get(curDate);
+    var labIn = h('input', { id: 'dayLabel', type: 'text', autocomplete: 'off', placeholder: 'Например: Недельный' });
+    labIn.value = (cur && cur.label) || '';
+    var chips = h('div', { class: 'chips' }, ['Недельный', 'Месячный, 10-е число'].map(function (t) {
+      return h('button', { class: 'chip', type: 'button', onClick: function () { labIn.value = t; } }, t);
+    }));
+    var saveLab = h('button', { class: 'btn', type: 'button' }, 'Сохранить название');
+    saveLab.addEventListener('click', function () { writeSession(curDate, { label: labIn.value.trim() }); toast('Название сохранено'); });
+
+    var delBtn = h('button', { class: 'btn danger', type: 'button' }, 'Удалить подсчёт за этот день'), armed = false, aT;
+    delBtn.hidden = !cur;
+    delBtn.addEventListener('click', function () {
+      if (!armed) {
+        armed = true; delBtn.classList.add('armed'); delBtn.textContent = 'Нажмите ещё раз, чтобы удалить';
+        clearTimeout(aT); aT = setTimeout(function () { armed = false; delBtn.classList.remove('armed'); delBtn.textContent = 'Удалить подсчёт за этот день'; }, 4000);
+        return;
+      }
+      var d = curDate;
+      enqueue('c:' + d, function () { return colC.doc(d).delete(); });
+      closeSheet(); toast('Подсчёт за этот день удалён');
+    });
+
+    openSheet([sheetHead('Дни подсчёта'),
+      h('p', { class: 'hint', text: 'Каждый день считается отдельно и начинается с нуля. Прошлые подсчёты сохраняются.' }),
+      field('Открыть другой день', 'dayPick', dayIn),
+      h('div', { class: 'actions' }, todayBtn, openBtn),
+      h('h3', { class: 'sec', text: 'Сохранённые подсчёты' }), listBox,
+      h('h3', { class: 'sec', text: 'Текущий день: ' + fmtDay(curDate) }),
+      field('Название подсчёта (необязательно)', 'dayLabel', labIn), chips,
+      h('div', { class: 'actions one' }, saveLab),
+      h('div', { class: 'extra' }, delBtn)]);
+  }
+
+  /* ---------- wiring ---------- */
+  $('#dayBar').addEventListener('click', openDays);
+  $('#btnScan').addEventListener('click', openScan);
+  $('#btnAdd').addEventListener('click', function () { openItemForm(null); });
+  $('#btnExport').addEventListener('click', openExport);
+  searchEl.addEventListener('input', render);
+  $('#exDel').addEventListener('click', function () {
+    if (needStore()) return;
+    items.filter(function (i) { return i.example; }).forEach(function (i) { enqueue(i.id, function () { return col.doc(i.id).delete(); }); });
+    toast('Примеры удалены');
+  });
+
+  function onData(snap) {
+    var list = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+    list.sort(function (a, b) { return ((Number(a.order) || 0) - (Number(b.order) || 0)) || (a.id < b.id ? -1 : 1); });
+    items = list; byId.clear(); items.forEach(function (i) { byId.set(i.id, i); });
+    if (!snap.metadata.fromCache) { loaded = true; clearTimeout(loadTimer); setSync('ok'); }
+    render();
+  }
+
+  async function init() {
+    render();
+    var c = window.claude;
+    if (c && c.use) {
+      try { db = await c.use('db'); } catch (e) { db = null; }
+      try { dl = await c.use('downloads'); } catch (e) { dl = null; }
+    }
+    if (!db) { setSync('offline'); renderEmpty('nostore'); return; }
+    col = db.collection('items');
+    loadTimer = setTimeout(function () { if (!loaded) setSync('offline'); }, 10000);
+    colC = db.collection('counts');
+    col.onSnapshot(onData, function () { setSync('offline'); });
+    colC.onSnapshot(function (snap) {
+      sessions.clear();
+      snap.docs.forEach(function (d) { sessions.set(d.id, d.data()); });
+      render();
+    }, function () { setSync('offline'); });
+  }
+  init();
+})();
+</script>
+</body>
+</html>
